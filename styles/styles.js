@@ -17,7 +17,7 @@ export const GRAY = "#8A90A6";
 export const topPad = Platform.OS === "ios" ? 58 : (StatusBar.currentHeight || 24) + 14;
 
 const shadow = {
-  shadowColor: "#1D2033", shadowOpacity: 0.08, shadowRadius: 14,
+  shadowColor: "#202e84", shadowOpacity: 0.08, shadowRadius: 14,
   shadowOffset: { width: 0, height: 6 }, elevation: 4,
 };
 
