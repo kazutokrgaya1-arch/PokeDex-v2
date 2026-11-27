@@ -1,10 +1,9 @@
 // data/pokemonData.js - all Pokémon data is stored here (static, no API)
-const art = (id) =>
-  "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/" + id + ".png";
+import { pokemonImages } from "./pokemonImages";
 
 // Small helper so each Pokémon fits on a few lines
 function make(id, name, type, height, weight, category, abilities, description, hp, attack, defense, speed) {
-  return { id, name, type, image: art(id), height, weight, category, abilities, description, stats: { hp, attack, defense, speed } };
+  return { id, name, type, image: pokemonImages[id], height, weight, category, abilities, description, stats: { hp, attack, defense, speed } };
 }
 
 const pokemonData = [

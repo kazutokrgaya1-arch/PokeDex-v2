@@ -1,19 +1,31 @@
 // components/EvolutionChart.js - shows the evolution line of a Pokémon
-import React from "react";
+import React, { useEffect } from "react";
 import { View, Text, Image, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import styles, { getTypeColor, GRAY } from "../styles/styles";
+import common from "../styles/commonStyles";
+import styles from "../styles/componentStyles";
+import { getTypeColor, GRAY } from "../styles/theme";
 import { getEvolutionChain, getPokemonById } from "../data/pokemonData";
 
 function EvolutionChart({ pokemon, color, onSelect }) {
+  // LIFECYCLE: watch your terminal while switching tabs on the Details screen.
+  // Mounted   -> the chart is created when the Evolution tab opens.
+  // Unmounted -> the chart is erased when you leave the tab (the cleanup function).
+  useEffect(() => {
+    console.log("[Mounted] EvolutionChart appeared for", pokemon.name);
+    return () => {
+      console.log("[Unmounted] EvolutionChart was removed");
+    };
+  }, []);
+
   const chain = getEvolutionChain(pokemon.id);
 
   return (
-    <View style={styles.card2}>
-      <Text style={styles.cardTitle}>Evolution Chart</Text>
+    <View style={common.card2}>
+      <Text style={common.cardTitle}>Evolution Chart</Text>
 
       {chain === null ? (
-        <Text style={styles.description}>{pokemon.name} does not evolve.</Text>
+        <Text style={common.description}>{pokemon.name} does not evolve.</Text>
       ) : (
         <View style={styles.evoRow}>
           {chain.map((stage, stageIndex) => (
@@ -31,7 +43,7 @@ function EvolutionChart({ pokemon, color, onSelect }) {
                       onPress={() => { if (!isCurrent) onSelect(p); }}
                     >
                       {member.how ? <Text style={[styles.evoHow, { color: getTypeColor(p.type) }]}>{member.how}</Text> : null}
-                      <Image source={{ uri: p.image }} style={styles.evoImage} resizeMode="contain" />
+                      <Image source={p.image} style={styles.evoImage} resizeMode="contain" />
                       <Text style={styles.evoName}>{p.name}</Text>
                       <Text style={styles.evoNumber}>#{String(p.id).padStart(3, "0")}</Text>
                     </TouchableOpacity>

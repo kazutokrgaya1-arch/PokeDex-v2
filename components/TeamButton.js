@@ -1,44 +1,38 @@
 // components/TeamButton.js - "Add to My Team" / "Remove from Team" button
-// Class component: it listens to the team store and redraws when the team changes.
 import React from "react";
-import { Text, TouchableOpacity, Alert } from "react-native";
+import { Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import styles from "../styles/styles";
-import { subscribe, isInTeam, addToTeam, removeFromTeam, getTeam, MAX_TEAM } from "../data/teamStore";
+import common from "../styles/commonStyles";
+import { useApp, MAX_TEAM } from "../context/AppContext";
 
-class TeamButton extends React.Component {
-  componentDidMount() {
-    this.unsubscribe = subscribe(() => this.forceUpdate());
-  }
+function TeamButton({ pokemon }) {
+  // Shared state from the Context: when the team changes, this button redraws
+  const { team, isInTeam, addToTeam, removeFromTeam, showToast } = useApp();
+  const inTeam = isInTeam(pokemon.id);
 
-  componentWillUnmount() {
-    this.unsubscribe();
-  }
-
-  handlePress = () => {
-    const pokemon = this.props.pokemon;
-    if (isInTeam(pokemon.id)) {
+  function handlePress() {
+    if (inTeam) {
       removeFromTeam(pokemon.id);
+      showToast(pokemon.name + " removed from your team");
     } else if (addToTeam(pokemon.id) === "full") {
-      Alert.alert("Team is full", "Your team can only have " + MAX_TEAM + " Pokémon. Remove one first.");
+      showToast("Your team is full (" + MAX_TEAM + "/" + MAX_TEAM + ")");
+    } else {
+      showToast(pokemon.name + " added to your team");
     }
-  };
-
-  render() {
-    const inTeam = isInTeam(this.props.pokemon.id);
-    return (
-      <TouchableOpacity
-        activeOpacity={0.88}
-        onPress={this.handlePress}
-        style={[styles.teamButton, { backgroundColor: inTeam ? "#1D2033" : "#E3350D" }]}
-      >
-        <Ionicons name={inTeam ? "checkmark-circle" : "add-circle"} size={22} color="#FFFFFF" />
-        <Text style={styles.teamButtonText}>
-          {inTeam ? "In My Team (tap to remove)" : "Add to My Team  " + getTeam().length + "/" + MAX_TEAM}
-        </Text>
-      </TouchableOpacity>
-    );
   }
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={handlePress}
+      style={[common.teamButton, { backgroundColor: inTeam ? "#1D2033" : "#E3350D" }]}
+    >
+      <Ionicons name={inTeam ? "checkmark-circle" : "add-circle"} size={22} color="#FFFFFF" />
+      <Text style={common.teamButtonText}>
+        {inTeam ? "In My Team (tap to remove)" : "Add to My Team  " + team.length + "/" + MAX_TEAM}
+      </Text>
+    </TouchableOpacity>
+  );
 }
 
 export default TeamButton;

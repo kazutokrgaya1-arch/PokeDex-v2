@@ -1,10 +1,12 @@
 // screens/HomeScreen.js - first screen of the app
-// Layout (top to bottom): Header -> Quick actions -> Pokémon of the Day
-//                         -> Browse by Type -> My Team -> Statistics
-import React from "react";
-import { View, Text, Image, TouchableOpacity, ScrollView, StatusBar } from "react-native";
+// Layout (top to bottom): Header + search -> Statistics strip -> Pokémon of the Day
+//                         -> Explore button -> Browse by Type -> My Team
+import React, { useState, useEffect } from "react";
+import { View, Text, Image, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator, RefreshControl } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import styles, { getTypeColor, GRAY, RED } from "../styles/styles";
+import common from "../styles/commonStyles";
+import styles from "../styles/homeStyles";
+import { getTypeColor, GRAY, RED } from "../styles/theme";
 import { pokemonData, getAllTypes } from "../data/pokemonData";
 import Pokeball from "../components/Pokeball";
 import TeamPreview from "../components/TeamPreview";
@@ -23,21 +25,71 @@ function SectionHeader({ title, action, onAction }) {
   );
 }
 
+// One column of the statistics strip: icon, number, label
+function StatItem({ icon, value, label, children }) {
+  return (
+    <View style={styles.statCol}>
+      <View style={styles.statIcon}>
+        <Ionicons name={icon} size={20} color={RED} />
+      </View>
+      {children ? children : (
+        <Text style={styles.statBig} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      )}
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
 function HomeScreen({ navigation }) {
   const types = getAllTypes();
-  // "Pokémon of the Day" changes with the date
   const featured = pokemonData[new Date().getDate() % pokemonData.length];
   const featuredColor = getTypeColor(featured.type);
 
+  // STATE: the live number of Pokémon from the internet
+  const [liveCount, setLiveCount] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // DATA FETCHING: async function using fetch + await (try / catch / finally)
+  const loadLiveCount = async () => {
+    try {
+      const response = await fetch("https://pokeapi.co/api/v2/pokemon?limit=1");
+      if (!response.ok) {
+        throw new Error("Server error " + response.status);
+      }
+      const data = await response.json();
+      setLiveCount(data.count); // state changes -> screen redraws (Update phase)
+    } catch (error) {
+      console.log("Error fetching Pokémon count:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // LIFECYCLE: empty array [] = run ONCE when the Home screen first appears (Mounting)
+  useEffect(() => {
+    loadLiveCount();
+  }, []);
+
+  // UI FEEDBACK: pull down on the screen to refresh the live number
+  const onRefresh = async () => {
+    setIsRefreshing(true);
+    await loadLiveCount();
+    setIsRefreshing(false);
+  };
+
   // Button functions: they only call navigation
+  // The tabs stay open in the background, so we always send the filter we want
+  // ("ts" is a timestamp so the list notices every new request)
   function goToList() {
-    navigation.navigate("List");
+    navigation.navigate("List", { type: "All", ts: Date.now() });
   }
   function goToSearch() {
-    navigation.navigate("List", { focusSearch: true });
+    navigation.navigate("List", { type: "All", ts: Date.now(), focus: Date.now() });
   }
   function goToType(type) {
-    navigation.navigate("List", { type: type });
+    navigation.navigate("List", { type: type, ts: Date.now() });
   }
   function goToTeam() {
     navigation.navigate("Team");
@@ -56,46 +108,45 @@ function HomeScreen({ navigation }) {
   }
 
   return (
-    <ScrollView style={styles.screen} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={common.screen}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={[RED]} tintColor={RED} />}
+    >
       <StatusBar barStyle="light-content" />
 
-      {/* 1. HEADER */}
-      <View style={styles.hero}>
-        <Pokeball size={230} style={styles.watermark} />
-        <View style={styles.heroTop}>
-          <View>
-            <Text style={styles.logo}>PokéDex</Text>
-            <Text style={styles.subtitle}>Your Pokémon Encyclopedia</Text>
-          </View>
-          <TouchableOpacity style={styles.teamIconBtn} onPress={goToTeam} activeOpacity={0.8}>
-            <Ionicons name="people" size={22} color="#FFFFFF" />
-          </TouchableOpacity>
+      {/* 1. HEADER + SEARCH */}
+      <View style={[common.hero, styles.heroHome]}>
+        <Pokeball size={240} style={{ position: "absolute", right: -80, bottom: -100 }} />
+        <View style={styles.logoRow}>
+          <Pokeball size={34} opacity={1} />
+          <Text style={styles.logo}>PokéDex</Text>
         </View>
-        <Text style={styles.welcome}>Welcome, Trainer! Discover Pokémon, learn their types and build your team.</Text>
-        <TouchableOpacity style={styles.searchPill} onPress={goToSearch} activeOpacity={0.9}>
+        <Text style={styles.subtitle}>Your Pokémon Encyclopedia</Text>
+        <Text style={styles.welcome}>Welcome, Trainer! Find any Pokémon and build your dream team.</Text>
+        <TouchableOpacity style={common.searchPill} onPress={goToSearch} activeOpacity={0.9}>
           <Ionicons name="search" size={20} color={GRAY} />
           <Text style={styles.searchText}>Search by name or number</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.content}>
-        {/* 2. QUICK ACTIONS */}
-        <View style={[styles.tileRow, { marginTop: 4 }]}>
-          <TouchableOpacity style={[styles.tile, { backgroundColor: RED }]} onPress={goToList} activeOpacity={0.88}>
-            <View style={[styles.tileIcon, { backgroundColor: "#FFFFFF33" }]}>
-              <Ionicons name="grid" size={22} color="#FFFFFF" />
-            </View>
-            <Text style={[styles.tileTitle, { color: "#FFFFFF" }]}>Explore Pokémon</Text>
-            <Text style={[styles.tileSub, { color: "#FFD9D1" }]}>{pokemonData.length} in the Pokédex</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={[styles.tile, { backgroundColor: "#FFFFFF" }]} onPress={goToTeam} activeOpacity={0.88}>
-            <View style={[styles.tileIcon, { backgroundColor: "#E3350D1A" }]}>
-              <Ionicons name="people" size={22} color={RED} />
-            </View>
-            <Text style={styles.tileTitle}>My Team</Text>
-            <Text style={styles.tileSub}>Build your six</Text>
-          </TouchableOpacity>
+      <View style={common.content}>
+        {/* 2. STATISTICS (floats over the header) */}
+        <View style={styles.statsCard}>
+          <StatItem icon="albums-outline" value={pokemonData.length} label="Pokédex" />
+          <View style={styles.statDivider} />
+          <StatItem icon="color-palette-outline" value={types.length} label="Types" />
+          <View style={styles.statDivider} />
+          <StatItem icon="star-outline" value={featured.name} label="Featured" />
+          <View style={styles.statDivider} />
+          <StatItem icon="globe-outline" label="Worldwide">
+            {/* Conditional rendering: loading -> spinner, success -> number, failed -> dash */}
+            {isLoading ? (
+              <ActivityIndicator size="small" color={RED} style={{ marginTop: 10, marginBottom: 6 }} />
+            ) : (
+              <Text style={styles.statBig}>{liveCount !== null ? liveCount : "-"}</Text>
+            )}
+          </StatItem>
         </View>
 
         {/* 3. POKÉMON OF THE DAY */}
@@ -112,48 +163,45 @@ function HomeScreen({ navigation }) {
                 <Ionicons name="chevron-forward" size={16} color={featuredColor} />
               </View>
             </View>
-            <Image source={{ uri: featured.image }} style={styles.dayImg} resizeMode="contain" />
+            <Image source={featured.image} style={styles.dayImg} resizeMode="contain" />
           </View>
         </TouchableOpacity>
 
-        {/* 4. BROWSE BY TYPE */}
+        {/* 4. EXPLORE BUTTON */}
+        <TouchableOpacity style={styles.exploreButton} onPress={goToList} activeOpacity={0.88}>
+          <View style={styles.exploreIcon}>
+            <Ionicons name="grid" size={22} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.exploreTitle}>Explore Pokémon</Text>
+            <Text style={styles.exploreSub}>Browse all {pokemonData.length} Pokémon</Text>
+          </View>
+          <Ionicons name="arrow-forward" size={22} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        {/* 5. BROWSE BY TYPE */}
         <SectionHeader title="Browse by Type" action="See all" onAction={goToList} />
         <View style={styles.typeGrid}>
           {types.map((type) => (
             <View key={type} style={styles.typeCell}>
-              <TouchableOpacity style={[styles.typeTile, { backgroundColor: getTypeColor(type) }]} onPress={() => goToType(type)} activeOpacity={0.85}>
-                <Text style={styles.typeTileName}>{type}</Text>
+              <TouchableOpacity
+                style={[styles.typeTile, { backgroundColor: getTypeColor(type) + "26" }]}
+                onPress={() => goToType(type)}
+                activeOpacity={0.85}
+              >
+                <View style={styles.typeTop}>
+                  <View style={[styles.typeDot, { backgroundColor: getTypeColor(type) }]} />
+                  <Text style={styles.typeTileName}>{type}</Text>
+                </View>
                 <Text style={styles.typeTileCount}>{countType(type)} Pokémon</Text>
               </TouchableOpacity>
             </View>
           ))}
         </View>
 
-        {/* 5. MY TEAM */}
+        {/* 6. MY TEAM */}
         <SectionHeader title="My Team" action="Edit" onAction={goToTeam} />
         <TeamPreview navigation={navigation} />
-
-        {/* 6. STATISTICS */}
-        <SectionHeader title="Statistics" />
-        <View style={styles.statsCard}>
-          <View style={styles.statCol}>
-            <Ionicons name="albums-outline" size={22} color={RED} />
-            <Text style={styles.statBig}>{pokemonData.length}</Text>
-            <Text style={styles.statLabel}>Total Pokémon</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCol}>
-            <Ionicons name="color-palette-outline" size={22} color={RED} />
-            <Text style={styles.statBig}>{types.length}</Text>
-            <Text style={styles.statLabel}>Types</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <View style={styles.statCol}>
-            <Ionicons name="star-outline" size={22} color={RED} />
-            <Text style={styles.statBig} numberOfLines={1} adjustsFontSizeToFit>{featured.name}</Text>
-            <Text style={styles.statLabel}>Featured</Text>
-          </View>
-        </View>
       </View>
     </ScrollView>
   );
